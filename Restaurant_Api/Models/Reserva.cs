@@ -1,19 +1,18 @@
-﻿namespace Restaurant_Api.Models
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Restaurant_Api.Models
 {
     public class Reserva
     {
-        public int IdReserva { get; set; }
+        [Key] public int IdReserva { get; set; }
         public DateTime Fecha { get; set; }
         public TimeSpan Hora { get; set; }
+        public int IdCliente { get; set; }
+        public int IdMesa { get; set; }
+        public int IdEmpleado { get; set; }
 
-        // Claves foráneas
-        public int IdCliente { get; set; }       // Relación con Cliente
-        public int IdMesa { get; set; }          // Relación con Mesa
-        public int IdEmpleado { get; set; }      // Relación con Empleado
-
-        // Navegación
-        public Cliente Cliente { get; set; }     // Relación con Cliente
-        public Mesa Mesa { get; set; }           // Relación con Mesa
-        public Empleado Empleado { get; set; }   // Relación con Empleado
+        public Cliente? Cliente { get; set; }
+        public Mesa? Mesa { get; set; }
+        public Empleado? Empleado { get; set; }
     }
 }
