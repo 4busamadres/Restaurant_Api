@@ -1,0 +1,103 @@
+﻿@{
+    ViewData["Title"] = "Editar Plato";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="card-header text-white p-4 text-center" style="background: linear-gradient(135deg, #e64980, #c2255c);">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-pencil-square me-2"></i>Modificar Plato</h3>
+                </div>
+                <div class="card-body p-4 p-md-5 bg-white">
+
+                    <div id="loading" class="text-center py-3"><div class="spinner-border text-danger"></div></div>
+                    <div id="alertError" class="alert alert-danger shadow-sm" style="display:none;"></div>
+
+                    <form id="formEdit" style="display:none;">
+                        <input type="hidden" id="idPlato">
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Nombre del Plato</label>
+                            <input type="text" class="form-control" id="nombre" required>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Categoría</label>
+                                <select class="form-select" id="categoria" required>
+                                    <option value="Entrada">Entrada</option>
+                                    <option value="Fondo">Fondo</option>
+                                    <option value="Postre">Postre</option>
+                                    <option value="Bebestible">Bebestible</option>
+                                    <option value="Extra">Extra</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Precio ($)</label>
+                                <input type="number" class="form-control" id="precio" min="0" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-secondary">Descripción</label>
+                            <textarea class="form-control" id="descripcion" rows="3"></textarea>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn text-white fw-bold shadow btn-lg" style="background-color: #e64980;">Actualizar</button>
+                            <a href="/Home/Platos" class="btn btn-light text-muted">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const id = @ViewBag.PlatoId;
+        const token = localStorage.getItem('jwtToken');
+        const API_URL = `https://localhost:44367/api/Platos/${id}`;
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            const res = await fetch(API_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+            const json = await res.json();
+            if(json.success) {
+                const p = json.data;
+                document.getElementById("idPlato").value = p.idPlato;
+                document.getElementById("nombre").value = p.nombre;
+                document.getElementById("categoria").value = p.categoria;
+                document.getElementById("precio").value = p.precio;
+                document.getElementById("descripcion").value = p.descripcion;
+
+                document.getElementById("loading").style.display = 'none';
+                document.getElementById("formEdit").style.display = 'block';
+            }
+        });
+
+        document.getElementById("formEdit").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const data = {
+                idPlato: id,
+                nombre: document.getElementById("nombre").value,
+                categoria: document.getElementById("categoria").value,
+                precio: parseFloat(document.getElementById("precio").value),
+                descripcion: document.getElementById("descripcion").value
+            };
+
+            const res = await fetch(API_URL, {
+                method: 'PUT',
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if(res.ok) window.location.href = "/Home/Platos";
+            else {
+                document.getElementById("alertError").textContent = "Error al actualizar";
+                document.getElementById("alertError").style.display = 'block';
+            }
+        });
+    </script>
+}

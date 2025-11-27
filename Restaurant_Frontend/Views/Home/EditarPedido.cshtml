@@ -1,0 +1,342 @@
+﻿@{
+    ViewData["Title"] = "Editar Pedido";
+}
+
+<style>
+    .form-control:focus, .form-select:focus {
+        border-color: #ff922b;
+        box-shadow: 0 0 0 0.25rem rgba(255, 146, 43, 0.25);
+    }
+
+    .input-group-text {
+        background-color: #fff4e6;
+        border-color: #ced4da;
+        color: #e8590c;
+    }
+
+    .card-header-gradient {
+        background: linear-gradient(135deg, #fd7e14 0%, #d9480f 100%);
+        color: white;
+    }
+
+    .total-display {
+        background-color: #f8f9fa;
+        border-left: 5px solid #198754;
+        padding: 15px;
+        border-radius: 5px;
+    }
+</style>
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <a asp-controller="Home" asp-action="Pedidos" class="text-decoration-none text-secondary d-flex align-items-center" style="width: fit-content;">
+            <i class="bi bi-arrow-left-circle-fill me-2 fs-4 text-warning"></i>
+            <span class="fw-semibold">Volver al listado</span>
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-7">
+
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+
+                <div class="card-header card-header-gradient p-4 text-center">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-pencil-square me-2"></i>Editar Pedido</h3>
+                    <p class="mb-0 opacity-90 small">Modificar detalles de la comanda #@ViewBag.PedidoId</p>
+                </div>
+
+                <div class="card-body p-4 p-md-5 bg-white">
+
+                    <div id="loadingSpinner" class="text-center py-5">
+                        <div class="spinner-border text-warning" role="status">
+                            <span class="visually-hidden">Cargando datos...</span>
+                        </div>
+                        <p class="mt-2 text-muted small">Sincronizando información...</p>
+                    </div>
+
+                    <div id="formAlertSuccess" class="alert alert-success border-0 align-items-center shadow-sm" role="alert" style="display: none;">
+                        <i class="bi bi-check-circle-fill me-2 fs-4"></i>
+                        <div><strong>¡Actualizado!</strong> <span id="msgSuccess"></span></div>
+                    </div>
+                    <div id="formAlertError" class="alert alert-danger border-0 align-items-center shadow-sm" role="alert" style="display: none;">
+                        <i class="bi bi-exclamation-triangle-fill me-2 fs-4"></i>
+                        <div><strong>Error:</strong> <span id="msgError"></span></div>
+                    </div>
+
+                    <form id="editPedidoForm" novalidate style="display: none;">
+                        <input type="hidden" id="idPedido" value="@ViewBag.PedidoId">
+
+                        <div class="mb-4">
+                            <label for="selectReserva" class="form-label fw-bold text-secondary small text-uppercase">Mesa / Cliente</label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-people-fill"></i></span>
+                                <select class="form-select border-start-0 rounded-end-3 ps-0" id="selectReserva" required>
+                                    <option value="">Cargando mesas...</option>
+                                </select>
+                                <div class="invalid-feedback">Seleccione una mesa.</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="selectPlato" class="form-label fw-bold text-secondary small text-uppercase">Plato o Bebida</label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-egg-fried"></i></span>
+                                <select class="form-select border-start-0 rounded-end-3 ps-0" id="selectPlato" required>
+                                    <option value="" data-precio="0">Cargando menú...</option>
+                                </select>
+                                <div class="invalid-feedback">Seleccione un ítem.</div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4 align-items-center">
+                            <div class="col-md-5">
+                                <label for="cantidad" class="form-label fw-bold text-secondary small text-uppercase">Cantidad</label>
+                                <div class="input-group input-group-lg">
+                                    <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-123"></i></span>
+                                    <input type="number" class="form-control border-start-0 rounded-end-3 ps-0" id="cantidad" min="1" max="50" required>
+                                    <div class="invalid-feedback">Mínimo 1.</div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-7">
+                                <div class="total-display d-flex justify-content-between align-items-center shadow-sm mt-3 mt-md-0">
+                                    <div class="lh-1">
+                                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Nuevo Total Estimado</small>
+                                        <div class="fs-4 fw-bold text-dark" id="precioDisplay">$0</div>
+                                    </div>
+                                    <i class="bi bi-calculator fs-2 text-success opacity-50"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4 opacity-25">
+
+                        <div class="d-grid">
+                            <button type="submit" id="submitButton" class="btn btn-warning text-white btn-lg rounded-3 py-3 fw-bold shadow transition-hover">
+                                <span id="submitButtonText"><i class="bi bi-save2-fill me-2"></i>Guardar Cambios</span>
+                                <span id="submitButtonSpinner" class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="display: none;"></span>
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // --- CONFIGURACIÓN ---
+        const API_URL = "https://localhost:44367";
+        const RESERVAS_URL = `${API_URL}/api/Reservas`;
+        const PLATOS_URL = `${API_URL}/api/Platos`;
+        const PEDIDOS_URL = `${API_URL}/api/Pedidos`;
+
+        // Elementos
+        const editPedidoForm = document.getElementById("editPedidoForm");
+        const selectReserva = document.getElementById("selectReserva");
+        const selectPlato = document.getElementById("selectPlato");
+        const inputCantidad = document.getElementById("cantidad");
+        const precioDisplay = document.getElementById("precioDisplay");
+        const loadingSpinner = document.getElementById("loadingSpinner");
+
+        const submitButton = document.getElementById("submitButton");
+        const alertSuccess = document.getElementById("formAlertSuccess");
+        const alertError = document.getElementById("formAlertError");
+        const msgSuccess = document.getElementById("msgSuccess");
+        const msgError = document.getElementById("msgError");
+
+        const pedidoId = @ViewBag.PedidoId;
+        let token = null;
+
+        // 1. INICIO ROBUSTO
+        document.addEventListener("DOMContentLoaded", async () => {
+            token = localStorage.getItem('jwtToken');
+            if (!token) {
+                window.location.href = "/Home/Login";
+                return;
+            }
+            hideAlerts();
+
+            try {
+                // Carga paralela de listas
+                await Promise.all([cargarReservas(token), cargarPlatos(token)]);
+
+                // Una vez que las listas existen, cargamos el pedido
+                await cargarDatosPedido(token, pedidoId);
+
+            } catch (err) {
+                console.error("Error de inicialización:", err);
+                loadingSpinner.style.display = 'none'; // Quitar spinner aunque falle
+                showError("Error crítico al cargar la página. Intente recargar.");
+            }
+        });
+
+        // --- CARGAS ---
+
+        async function cargarReservas(token) {
+            const res = await fetch(RESERVAS_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+            if(res.ok) {
+                const json = await res.json();
+                selectReserva.innerHTML = '<option value="">-- Seleccionar Mesa --</option>';
+                if(json.success && json.data) {
+                    json.data.sort((a, b) => b.idReserva - a.idReserva).forEach(r => {
+                        const nombre = r.cliente ? r.cliente.nombre : "Cliente";
+                        const fechaRaw = r.fecha.split('T')[0];
+                        const opt = document.createElement('option');
+                        opt.value = r.idReserva;
+                        opt.textContent = `Mesa ${r.idMesa} - ${nombre} (${fechaRaw})`;
+                        selectReserva.appendChild(opt);
+                    });
+                }
+            }
+        }
+
+        async function cargarPlatos(token) {
+            const res = await fetch(PLATOS_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+            if(res.ok) {
+                const json = await res.json();
+                selectPlato.innerHTML = '<option value="" data-precio="0">-- Seleccionar Plato --</option>';
+                if(json.success && json.data) {
+                    json.data.forEach(p => {
+                        const opt = document.createElement('option');
+                        opt.value = p.idPlato;
+                        opt.dataset.precio = p.precio;
+                        opt.textContent = `${p.nombre} - $${p.precio}`;
+                        selectPlato.appendChild(opt);
+                    });
+                }
+            }
+        }
+
+        async function cargarDatosPedido(token, id) {
+            const res = await fetch(`${PEDIDOS_URL}/${id}`, {
+                method: 'GET',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (res.ok) {
+                const json = await res.json();
+                if (json.success) {
+                    // Rellenar form
+                    selectReserva.value = json.data.idReserva;
+                    selectPlato.value = json.data.idPlato;
+                    inputCantidad.value = json.data.cantidad;
+
+                    // Verificar si el valor se asignó correctamente (por si el plato ya no existe)
+                    if(selectPlato.value === "") {
+                        const optDesconocida = document.createElement('option');
+                        optDesconocida.value = json.data.idPlato;
+                        optDesconocida.textContent = "Plato Desconocido (ID " + json.data.idPlato + ")";
+                        optDesconocida.selected = true;
+                        selectPlato.appendChild(optDesconocida);
+                    }
+
+                    actualizarTotal();
+
+                    // Mostrar UI
+                    loadingSpinner.style.display = 'none';
+                    editPedidoForm.style.display = 'block';
+                } else {
+                    throw new Error(json.message);
+                }
+            } else {
+                throw new Error("Error API");
+            }
+        }
+
+        // --- CÁLCULO ---
+        function actualizarTotal() {
+            const cantidad = parseInt(inputCantidad.value) || 0;
+
+            // Buscar la opción seleccionada de forma segura
+            let precioUnitario = 0;
+            if(selectPlato.selectedIndex >= 0) {
+                const opt = selectPlato.options[selectPlato.selectedIndex];
+                precioUnitario = parseFloat(opt.dataset.precio) || 0;
+            }
+
+            const total = cantidad * precioUnitario;
+            const formato = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(total);
+            precioDisplay.textContent = formato;
+        }
+
+        selectPlato.addEventListener("change", actualizarTotal);
+        inputCantidad.addEventListener("input", actualizarTotal);
+
+        // --- GUARDAR (PUT) ---
+        editPedidoForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            hideAlerts();
+
+            if (!editPedidoForm.checkValidity()) {
+                e.stopPropagation();
+                editPedidoForm.classList.add('was-validated');
+                return;
+            }
+
+            setLoading(true);
+
+            const pedidoActualizado = {
+                idPedido: pedidoId,
+                idReserva: parseInt(selectReserva.value),
+                idPlato: parseInt(selectPlato.value),
+                cantidad: parseInt(inputCantidad.value)
+            };
+
+            try {
+                const res = await fetch(`${PEDIDOS_URL}/${pedidoId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(pedidoActualizado)
+                });
+
+                const json = await res.json();
+
+                if (res.ok && json.success) {
+                    showSuccess("Pedido actualizado correctamente.");
+                    setTimeout(() => window.location.href = "/Home/Pedidos", 1500);
+                } else {
+                    showError(json.message || "No se pudo actualizar.");
+                }
+            } catch (error) {
+                showError("Error de conexión.");
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // UTILS
+        function setLoading(loading) {
+            const btnText = document.getElementById("submitButtonText");
+            const btnSpinner = document.getElementById("submitButtonSpinner");
+            submitButton.disabled = loading;
+            if (loading) {
+                btnText.style.display = 'none';
+                btnSpinner.style.display = 'inline-block';
+            } else {
+                btnText.style.display = 'inline';
+                btnSpinner.style.display = 'none';
+            }
+        }
+        function hideAlerts() {
+            alertSuccess.style.display = 'none';
+            alertError.style.display = 'none';
+        }
+        function showSuccess(msg) {
+            hideAlerts();
+            msgSuccess.textContent = msg;
+            alertSuccess.style.display = 'flex';
+        }
+        function showError(msg) {
+            hideAlerts();
+            msgError.textContent = msg;
+            alertError.style.display = 'flex';
+        }
+    </script>
+}

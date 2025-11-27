@@ -76,6 +76,10 @@ namespace Restaurant_Api.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("apellido");
 
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("FechaIngreso")
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_ingreso");
@@ -84,6 +88,10 @@ namespace Restaurant_Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("nombre");
+
+                    b.Property<string>("Password")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Puesto")
                         .IsRequired()

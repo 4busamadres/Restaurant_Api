@@ -1,0 +1,92 @@
+﻿@{
+    ViewData["Title"] = "Nuevo Plato";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="card-header text-white p-4 text-center" style="background: linear-gradient(135deg, #d63384, #a61e4d);">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-journal-plus me-2"></i>Agregar al Menú</h3>
+                </div>
+                <div class="card-body p-4 p-md-5 bg-white">
+
+                    <div id="alertError" class="alert alert-danger shadow-sm" style="display:none;"></div>
+
+                    <form id="formPlato" novalidate>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Nombre del Plato</label>
+                            <input type="text" class="form-control" id="nombre" placeholder="Ej: Lomo a lo Pobre" required>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Categoría</label>
+                                <select class="form-select" id="categoria" required>
+                                    <option value="">-- Seleccionar --</option>
+                                    <option value="Entrada">Entrada</option>
+                                    <option value="Fondo">Fondo</option>
+                                    <option value="Postre">Postre</option>
+                                    <option value="Bebestible">Bebestible</option>
+                                    <option value="Extra">Extra</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Precio ($)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light">$</span>
+                                    <input type="number" class="form-control" id="precio" min="0" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-secondary">Descripción</label>
+                            <textarea class="form-control" id="descripcion" rows="3" placeholder="Ingredientes y detalles..."></textarea>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-lg text-white fw-bold shadow" style="background-color: #d63384;">Guardar Plato</button>
+                            <a href="/Home/Platos" class="btn btn-light text-muted">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("formPlato").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            document.getElementById("alertError").style.display = 'none';
+
+            const data = {
+                nombre: document.getElementById("nombre").value,
+                categoria: document.getElementById("categoria").value,
+                precio: parseFloat(document.getElementById("precio").value),
+                descripcion: document.getElementById("descripcion").value
+            };
+
+            try {
+                const res = await fetch("https://localhost:44367/api/Platos", {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const json = await res.json();
+                if(res.ok && json.success) {
+                    window.location.href = "/Home/Platos";
+                } else {
+                    document.getElementById("alertError").textContent = json.message || "Error";
+                    document.getElementById("alertError").style.display = 'block';
+                }
+            } catch(err) { console.error(err); }
+        });
+    </script>
+}

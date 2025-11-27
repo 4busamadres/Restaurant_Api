@@ -1,96 +1,117 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Restaurant_Api.Models; // Asegúrate de que esté bien configurado el modelo y el DbContext
+using Restaurant_Api.Models;
+using Microsoft.AspNetCore.Authorization; // REQUISITO: Para seguridad JWT
+using System;
+using System.Threading.Tasks;
 
 namespace Restaurant_Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize] // REQUISITO: Proteger todo el controlador
     public class PlatosController : ControllerBase
     {
         private readonly RestauranteDbContext _context;
 
-        // Constructor
         public PlatosController(RestauranteDbContext context)
         {
             _context = context;
         }
 
-        // GET: api/platos (Obtiene todos los platos)
+        // GET: api/Platos
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Plato>>> GetPlatos()
+        public async Task<IActionResult> GetPlatos()
         {
+            // REQUISITO: Usar clase Response
+            Response response = new Response();
             try
             {
-                var platos = await _context.Platos
-                    .Select(p => new
-                    {
-                        p.IdPlato,
-                        p.Nombre,
-                        p.Descripcion,
-                        p.Precio,
-                        p.Categoria
-                    })
-                    .ToListAsync();
-
+                var platos = await _context.Platos.ToListAsync();
                 if (platos.Count == 0)
                 {
-                    return NotFound(new { message = "No hay platos disponibles" });
+                    response.Message = "No hay platos disponibles";
+                    return NotFound(response);
                 }
 
-                return Ok(platos);
+                response.Success = true;
+                response.Message = "Platos obtenidos con éxito";
+                response.Data = platos;
+                return Ok(response);
             }
             catch (Exception ex)
             {
-                return BadRequest(new { message = ex.Message });
+                response.Message = "Error al obtener platos: " + ex.Message;
+                return BadRequest(response);
             }
         }
 
-        // GET: api/platos/5 (Obtiene un plato específico por id)
+        // GET: api/Platos/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Plato>> GetPlato(int id)
+        public async Task<IActionResult> GetPlato(int id)
         {
+            Response response = new Response();
             try
             {
                 var plato = await _context.Platos.FindAsync(id);
-
                 if (plato == null)
                 {
-                    return NotFound(new { message = "Plato no encontrado" });
+                    response.Message = "Plato no encontrado";
+                    return NotFound(response);
                 }
 
-                return Ok(plato);
+                response.Success = true;
+                response.Message = "Plato obtenido con éxito";
+                response.Data = plato;
+                return Ok(response);
             }
             catch (Exception ex)
             {
-                return BadRequest(new { message = ex.Message });
+                response.Message = "Error al obtener el plato: " + ex.Message;
+                return BadRequest(response);
             }
         }
 
-        // POST: api/platos (Agregar un nuevo plato)
+        // POST: api/Platos
         [HttpPost]
-        public async Task<ActionResult<Plato>> PostPlato(Plato plato)
+        public async Task<IActionResult> PostPlato(Plato plato)
         {
+            Response response = new Response();
             try
             {
+                // REQUISITO: Validación de no repetir (por Nombre)
+                var existe = await _context.Platos.AnyAsync(p => p.Nombre == plato.Nombre);
+                if (existe)
+                {
+                    response.Message = "Ya existe un plato con ese nombre";
+                    return BadRequest(response);
+                }
+
                 _context.Platos.Add(plato);
                 await _context.SaveChangesAsync();
 
-                return CreatedAtAction(nameof(GetPlato), new { id = plato.IdPlato }, plato);
+                response.Success = true;
+                response.Message = "Plato creado con éxito";
+                response.Data = plato;
+
+                return CreatedAtAction(nameof(GetPlato), new { id = plato.IdPlato }, response);
             }
             catch (Exception ex)
             {
-                return BadRequest(new { message = ex.Message });
+                response.Message = "Error al crear el plato: " + ex.Message;
+                return BadRequest(response);
             }
         }
 
-        // PUT: api/platos/5 (Actualizar un plato)
+        // PUT: api/Platos/5
         [HttpPut("{id}")]
         public async Task<IActionResult> PutPlato(int id, Plato plato)
         {
+            Response response = new Response();
             if (id != plato.IdPlato)
             {
-                return BadRequest(new { message = "El ID no coincide" });
+                response.Message = "El ID no coincide";
+                return BadRequest(response);
             }
 
             _context.Entry(plato).State = EntityState.Modified;
@@ -98,28 +119,53 @@ namespace Restaurant_Api.Controllers
             try
             {
                 await _context.SaveChangesAsync();
-                return Ok(new { message = "Plato actualizado correctamente" });
+
+                response.Success = true;
+                response.Message = "Plato actualizado correctamente";
+                response.Data = plato;
+                return Ok(response);
             }
-            catch (DbUpdateConcurrencyException ex)
+            catch (Exception ex)
             {
-                return BadRequest(new { message = ex.Message });
+                response.Message = "Error al actualizar el plato: " + ex.Message;
+                return BadRequest(response);
             }
         }
 
-        // DELETE: api/platos/5 (Eliminar un plato)
+        // DELETE: api/Platos/5
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeletePlato(int id)
         {
-            var plato = await _context.Platos.FindAsync(id);
-            if (plato == null)
+            Response response = new Response();
+            try
             {
-                return NotFound(new { message = "Plato no encontrado" });
+                var plato = await _context.Platos.FindAsync(id);
+                if (plato == null)
+                {
+                    response.Message = "Plato no encontrado";
+                    return NotFound(response);
+                }
+
+                // REQUISITO: Validación de clave foránea
+                var tienePedidos = await _context.Pedidos.AnyAsync(p => p.IdPlato == id);
+                if (tienePedidos)
+                {
+                    response.Message = "No se puede eliminar el plato porque tiene pedidos asociados";
+                    return BadRequest(response);
+                }
+
+                _context.Platos.Remove(plato);
+                await _context.SaveChangesAsync();
+
+                response.Success = true;
+                response.Message = "Plato eliminado con éxito";
+                return Ok(response);
             }
-
-            _context.Platos.Remove(plato);
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            catch (Exception ex)
+            {
+                response.Message = "Error al eliminar el plato: " + ex.Message;
+                return BadRequest(response);
+            }
         }
     }
 }

@@ -1,0 +1,153 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Restaurant_Frontend</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Restaurant_Fronted.styles.css" asp-append-version="true" />
+    <link href="https://cdn.jsdelivr.net/npm/simple-datatables@latest/dist/style.css" rel="stylesheet" type="text/css">
+
+    <style>
+        body {
+            /* Gradiente Psicológico: Blanco Hueso a Rojo Coral Suave */
+            background: linear-gradient(135deg, #fffbfb 0%, #fff0f0 50%, #ffe3e3 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        /* --- CORRECCIÓN Z-INDEX PARA EL MENÚ --- */
+        .navbar {
+            background-color: rgba(255, 255, 255, 0.85) !important;
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 200, 200, 0.3) !important;
+            /* Esto asegura que el menú flote por encima de todo */
+            position: relative;
+            z-index: 1030;
+        }
+
+        .card {
+            border: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            /* Aseguramos que las tarjetas estén por debajo del menú */
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-light mb-3 shadow-sm">
+            <div class="container-fluid">
+                <a class="navbar-brand fw-bold text-danger" asp-area="" asp-controller="Home" asp-action="Index">
+                    <i class="bi bi-fire me-1"></i> Restaurant App
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+
+                    <ul class="navbar-nav flex-grow-1">
+                        <li class="nav-item">
+                            <a class="nav-link text-dark fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">
+                                <i class="bi bi-grid-fill me-1"></i> Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark fw-semibold" asp-area="" asp-controller="Home" asp-action="Reservas">
+                                <i class="bi bi-calendar-check-fill me-1"></i> Reservas
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark fw-semibold" asp-area="" asp-controller="Home" asp-action="Pedidos">
+                                <i class="bi bi-clipboard-data-fill me-1"></i> Pedidos
+                            </a>
+                        </li>
+
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-dark fw-semibold" href="#" id="navbarDropdownGestion" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-gear-fill me-1"></i> Gestión
+                            </a>
+                            <ul class="dropdown-menu border-0 shadow" aria-labelledby="navbarDropdownGestion">
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Home" asp-action="Clientes"><i class="bi bi-people-fill me-2"></i> Clientes</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Home" asp-action="Platos"><i class="bi bi-cup-straw me-2"></i> Platos (Menú)</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Home" asp-action="Mesas"><i class="bi bi-table me-2"></i> Mesas</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Home" asp-action="Empleados"><i class="bi bi-person-badge-fill me-2"></i> Empleados</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Home" asp-action="Facturas"><i class="bi bi-receipt me-2"></i> Facturas</a></li>
+                            </ul>
+                        </li>
+                    </ul>
+                    <ul class="navbar-nav ms-auto">
+                        <li class="nav-item" id="login-link" style="display: none;">
+                            <a class="nav-link btn btn-outline-danger text-danger px-3 ms-2" asp-area="" asp-controller="Home" asp-action="Login">Login</a>
+                        </li>
+                        <li class="nav-item" id="welcome-msg" style="display: none;">
+                            <span class="navbar-text fw-bold me-3">Bienvenido...</span>
+                        </li>
+                        <li class="nav-item" id="logout-button-li" style="display: none;">
+                            <button id="logout-button" class="nav-link btn btn-link text-danger fw-bold">
+                                <i class="bi bi-box-arrow-right me-1"></i> Salir
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted mt-5">
+        <div class="container text-center py-3">
+            &copy; 2025 - Restaurant App - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacidad</a>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script>
+        (function () {
+            const token = localStorage.getItem('jwtToken');
+            const userName = localStorage.getItem('userName');
+            const loginLink = document.getElementById('login-link');
+            const welcomeMsg = document.getElementById('welcome-msg');
+            const logoutButtonLi = document.getElementById('logout-button-li');
+            const logoutButton = document.getElementById('logout-button');
+
+            if (token && userName) {
+                if(loginLink) loginLink.style.display = 'none';
+                if(welcomeMsg) {
+                    welcomeMsg.style.display = 'block';
+                    welcomeMsg.querySelector('span').textContent = `Hola, ${userName}`;
+                }
+                if(logoutButtonLi) logoutButtonLi.style.display = 'block';
+
+                if(logoutButton){
+                    logoutButton.addEventListener('click', function () {
+                        localStorage.removeItem('jwtToken');
+                        localStorage.removeItem('userName');
+                        window.location.href = '/Home/Login';
+                    });
+                }
+            } else {
+                if(loginLink) loginLink.style.display = 'block';
+                if(welcomeMsg) welcomeMsg.style.display = 'none';
+                if(logoutButtonLi) logoutButtonLi.style.display = 'none';
+            }
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/simple-datatables@latest" type="text/javascript"></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

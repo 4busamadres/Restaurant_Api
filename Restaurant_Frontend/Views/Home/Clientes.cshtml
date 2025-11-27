@@ -1,0 +1,205 @@
+﻿@{
+    ViewData["Title"] = "Cartera de Clientes";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="display-6 fw-bold text-dark">
+        <i class="bi bi-people-fill me-2 text-primary"></i>Clientes
+    </h1>
+    <a asp-controller="Home" asp-action="AgregarCliente" class="btn btn-primary shadow-sm px-4 rounded-pill">
+        <i class="bi bi-person-plus-fill me-2"></i>Nuevo Cliente
+    </a>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-8 mx-auto">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-3 text-center">
+                <h5 class="mb-0 fw-bold text-secondary fs-6 text-uppercase ls-1">
+                    <i class="bi bi-bar-chart-fill me-2 text-info"></i>Integridad de Datos de Contacto
+                </h5>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 180px; width: 100%;">
+                    <canvas id="clientesChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4">
+    <div class="card-header bg-white py-3">
+        <div class="input-group">
+            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" id="buscador" class="form-control border-start-0 bg-light" placeholder="Buscar por nombre, email o teléfono...">
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light text-uppercase text-secondary text-xs">
+                    <tr>
+                        <th class="ps-4">Nombre Completo</th>
+                        <th>Contacto (Email / Tel)</th>
+                        <th>Dirección</th>
+                        <th class="text-end pe-4">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaClientes">
+                    <tr><td colspan="4" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        const API_URL = "https://localhost:44367/api/Clientes";
+        const tabla = document.getElementById("tablaClientes");
+        let todosLosClientes = [];
+        let myChart = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const token = localStorage.getItem('jwtToken');
+            if(!token) { window.location.href = "/Home/Login"; return; }
+            fetchClientes(token);
+        });
+
+        async function fetchClientes(token) {
+            try {
+                const res = await fetch(API_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+                const json = await res.json();
+                if(json.success) {
+                    todosLosClientes = json.data;
+                    renderClientes(todosLosClientes);
+                    renderChart(todosLosClientes); // Dibujar gráfico
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function renderClientes(lista) {
+            tabla.innerHTML = "";
+            if(lista.length === 0) {
+                tabla.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-muted">No hay clientes registrados.</td></tr>`;
+                return;
+            }
+            lista.forEach(c => {
+                const inicial = c.nombre.charAt(0).toUpperCase();
+                const emailMostrar = c.email ? c.email : '<span class="text-muted fst-italic">Sin email</span>';
+                const telMostrar = c.telefono ? c.telefono : '<span class="text-muted fst-italic">Sin teléfono</span>';
+                const dirMostrar = c.direccion ? c.direccion : 'No registrada';
+
+                const row = `
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex justify-content-center align-items-center me-3 fw-bold" style="width: 40px; height: 40px;">${inicial}</div>
+                                <div>
+                                    <span class="fw-bold text-dark d-block">${c.nombre} ${c.apellido || ''}</span>
+                                    <small class="text-muted">ID: ${c.idCliente}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column small">
+                                <span class="mb-1"><i class="bi bi-envelope me-2 text-primary"></i>${emailMostrar}</span>
+                                <span><i class="bi bi-telephone me-2 text-success"></i>${telMostrar}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-secondary small">
+                                <i class="bi bi-geo-alt-fill me-1 text-danger"></i> ${dirMostrar}
+                            </span>
+                        </td>
+                        <td class="text-end pe-4">
+                            <a href="/Home/EditarCliente?id=${c.idCliente}" class="btn btn-outline-primary btn-sm border-0"><i class="bi bi-pencil-square"></i></a>
+                            <button onclick="borrar(${c.idCliente})" class="btn btn-outline-danger btn-sm border-0"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+                tabla.innerHTML += row;
+            });
+        }
+
+        // --- GRÁFICO DE CALIDAD DE DATOS ---
+        function renderChart(clientes) {
+            const ctx = document.getElementById('clientesChart').getContext('2d');
+
+            // Contar datos
+            let conEmail = 0;
+            let conTelefono = 0;
+            let conDireccion = 0;
+
+            clientes.forEach(c => {
+                if(c.email && c.email.length > 3) conEmail++;
+                if(c.telefono && c.telefono.length > 3) conTelefono++;
+                if(c.direccion && c.direccion.length > 3) conDireccion++;
+            });
+
+            const total = clientes.length;
+
+            if (myChart) myChart.destroy();
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Con Email', 'Con Teléfono', 'Con Dirección'],
+                    datasets: [{
+                        label: 'Cantidad de Clientes',
+                        data: [conEmail, conTelefono, conDireccion],
+                        backgroundColor: [
+                            'rgba(13, 110, 253, 0.7)', // Azul Bootstrap
+                            'rgba(25, 135, 84, 0.7)',  // Verde Success
+                            'rgba(220, 53, 69, 0.7)'   // Rojo Danger
+                        ],
+                        borderColor: [
+                            'rgba(13, 110, 253, 1)',
+                            'rgba(25, 135, 84, 1)',
+                            'rgba(220, 53, 69, 1)'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // Gráfico horizontal para leer mejor
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            max: total, // El máximo es el total de clientes
+                            ticks: { stepSize: 1 }
+                        },
+                        y: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        title: { display: true, text: `Total Base de Datos: ${total} Clientes` }
+                    }
+                }
+            });
+        }
+
+        document.getElementById("buscador").addEventListener("input", (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtrados = todosLosClientes.filter(c =>
+                c.nombre.toLowerCase().includes(term) ||
+                (c.apellido && c.apellido.toLowerCase().includes(term)) ||
+                (c.email && c.email.toLowerCase().includes(term))
+            );
+            renderClientes(filtrados);
+        });
+
+        async function borrar(id) {
+            if(confirm("¿Eliminar cliente?")) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${localStorage.getItem('jwtToken')}` } });
+                const token = localStorage.getItem('jwtToken');
+                fetchClientes(token);
+            }
+        }
+    </script>
+}

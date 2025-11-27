@@ -1,0 +1,325 @@
+﻿@{
+    ViewData["Title"] = "Pedidos del Día";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="display-6 fw-bold text-dark">
+            <i class="bi bi-clipboard-check-fill me-2 text-danger"></i>Monitor de Cocina
+        </h1>
+        <p class="text-muted mb-0" id="fechaHoyTexto">Cargando fecha...</p>
+    </div>
+    <a asp-controller="Home" asp-action="AgregarPedido" class="btn btn-danger shadow-sm">
+        <i class="bi bi-plus-circle me-1"></i> Nuevo Pedido
+    </a>
+</div>
+
+<div class="row mb-4">
+    <div class="col-lg-6 mb-4 mb-lg-0">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-3">
+                <h5 class="mb-0 fw-bold text-center text-secondary fs-6 text-uppercase ls-1">
+                    <i class="bi bi-pie-chart-fill me-2 text-warning"></i>Platos Más Vendidos
+                </h5>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 250px; width: 100%;">
+                    <canvas id="popularidadChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-3">
+                <h5 class="mb-0 fw-bold text-center text-secondary fs-6 text-uppercase ls-1">
+                    <i class="bi bi-cash-stack me-2 text-success"></i>Ingresos por Plato
+                </h5>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 250px; width: 100%;">
+                    <canvas id="ingresosChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-list-task me-2"></i>Comandas Activas</h5>
+        <span class="badge bg-light text-dark border" id="contadorMesas">0 Mesas</span>
+    </div>
+    <div class="card-body p-0">
+        <div id="errorView" class="alert alert-danger m-3" role="alert" style="display: none;"></div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4 text-uppercase text-secondary text-xs font-weight-bolder opacity-7">Mesa / Cliente</th>
+                        <th class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7">Hora</th>
+                        <th class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7">Detalle (Items)</th>
+                        <th class="text-end text-uppercase text-secondary text-xs font-weight-bolder opacity-7 pe-4">Total Mesa</th>
+                    </tr>
+                </thead>
+                <tbody id="pedidosTableBody">
+                    <tr><td colspan="4" class="text-center py-5"><div class="spinner-border text-danger"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="cobrarModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-wallet2 me-2"></i>Cerrar Mesa y Facturar</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="text-center mb-4">
+                    <h6 class="text-muted text-uppercase small fw-bold mb-1">Total a Pagar</h6>
+                    <h1 class="display-4 fw-bold text-success" id="modalTotalDisplay">$0</h1>
+                    <p class="mb-0" id="modalMesaInfo">Mesa X - Cliente Y</p>
+                </div>
+
+                <form id="formCobro">
+                    <input type="hidden" id="modalIdReserva">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-secondary">Método de Pago</label>
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                            <input type="radio" class="btn-check" name="metodoPago" id="pagoEfectivo" value="Efectivo" checked>
+                            <label class="btn btn-outline-success px-4" for="pagoEfectivo"><i class="bi bi-cash-coin me-2"></i>Efectivo</label>
+
+                            <input type="radio" class="btn-check" name="metodoPago" id="pagoTarjeta" value="Tarjeta">
+                            <label class="btn btn-outline-primary px-4" for="pagoTarjeta"><i class="bi bi-credit-card me-2"></i>Tarjeta</label>
+
+                            <input type="radio" class="btn-check" name="metodoPago" id="pagoTransfer" value="Transferencia">
+                            <label class="btn btn-outline-info px-4" for="pagoTransfer"><i class="bi bi-phone me-2"></i>Transf.</label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success fw-bold px-4" onclick="procesarCobro()">
+                    <i class="bi bi-check-lg me-2"></i>Confirmar Pago
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+        <<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        // CONFIGURACIÓN
+        const API_URL = "https://localhost:44367";
+        const PEDIDOS_URL = `${API_URL}/api/Pedidos`;
+        const FACTURAS_URL = `${API_URL}/api/Facturas`; // <--- NECESITAMOS ESTO PARA FILTRAR
+
+        // DOM
+        const tableBody = document.getElementById("pedidosTableBody");
+        const errorView = document.getElementById("errorView");
+        const fechaHoyTexto = document.getElementById("fechaHoyTexto");
+        const contadorMesas = document.getElementById("contadorMesas");
+
+        // MODAL DOM
+        const cobrarModal = new bootstrap.Modal(document.getElementById('cobrarModal'));
+        const modalTotalDisplay = document.getElementById('modalTotalDisplay');
+        const modalMesaInfo = document.getElementById('modalMesaInfo');
+        const modalIdReserva = document.getElementById('modalIdReserva');
+
+        let chartPop = null;
+        let chartIng = null;
+        let token = null;
+
+        // INICIO
+        document.addEventListener("DOMContentLoaded", () => {
+            token = localStorage.getItem('jwtToken');
+            if (!token) { window.location.href = "/Home/Login"; return; }
+
+            const hoy = new Date();
+            fechaHoyTexto.textContent = hoy.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            fetchPedidos();
+        });
+
+        async function fetchPedidos() {
+            try {
+                // 1. PEDIMOS PEDIDOS Y FACTURAS AL MISMO TIEMPO
+                const [resPedidos, resFacturas] = await Promise.all([
+                    fetch(PEDIDOS_URL, { headers: { 'Authorization': `Bearer ${token}` } }),
+                    fetch(FACTURAS_URL, { headers: { 'Authorization': `Bearer ${token}` } })
+                ]);
+
+                if (resPedidos.ok && resFacturas.ok) {
+                    const dataPedidos = await resPedidos.json();
+                    const dataFacturas = await resFacturas.json();
+
+                    if (dataPedidos.success) {
+                        const hoyISO = new Date().toISOString().split('T')[0];
+
+                        // A. OBTENER TODOS LOS PEDIDOS DE HOY (Para Estadísticas/Gráficos)
+                        const pedidosDelDiaTotal = dataPedidos.data.filter(p => {
+                            if(p.reserva && p.reserva.fecha) {
+                                return p.reserva.fecha.split('T')[0] === hoyISO;
+                            }
+                            return false;
+                        });
+
+                        // B. IDENTIFICAR RESERVAS YA PAGADAS
+                        const reservasPagadas = dataFacturas.data.map(f => f.idReserva);
+
+                        // C. FILTRAR SOLO LOS PENDIENTES (Para la Tabla Operativa)
+                        const pedidosActivos = pedidosDelDiaTotal.filter(p => !reservasPagadas.includes(p.idReserva));
+
+                        // --- RENDERIZADO ---
+
+                        // 1. Gráficos: Usan el TOTAL del día (incluyendo lo ya cobrado)
+                        renderPopularityChart(pedidosDelDiaTotal);
+                        renderRevenueChart(pedidosDelDiaTotal);
+
+                        // 2. Tabla: Usa SOLO los ACTIVOS (pendientes de cobro)
+                        displayPedidosAgrupados(pedidosActivos);
+
+                    } else { showError(dataPedidos.message); }
+                } else if (resPedidos.status === 401) {
+                    window.location.href = "/Home/Login";
+                } else { showError("Error al sincronizar datos."); }
+            } catch (error) { console.error(error); showError("Error de conexión."); }
+        }
+
+        // --- VISUALIZACIÓN (Igual que antes) ---
+        function displayPedidosAgrupados(pedidos) {
+            tableBody.innerHTML = "";
+
+            if (pedidos.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="4" class="text-center py-5"><i class="bi bi-check-circle text-success fs-1"></i><p class="text-muted mt-2">Todo cobrado. No hay mesas pendientes.</p></td></tr>`;
+                contadorMesas.textContent = "0 Mesas";
+                return;
+            }
+
+            const grupos = {};
+            pedidos.forEach(p => {
+                const id = p.idReserva;
+                if (!grupos[id]) {
+                    grupos[id] = {
+                        idReserva: id,
+                        idMesa: p.reserva ? p.reserva.idMesa : "?",
+                        cliente: p.reserva && p.reserva.cliente ? p.reserva.cliente.nombre : "Cliente",
+                        hora: p.reserva ? p.reserva.hora : "",
+                        items: [],
+                        totalMesa: 0
+                    };
+                }
+                const precio = p.plato ? p.plato.precio : 0;
+                grupos[id].items.push({ id: p.idPedido, nombre: p.plato ? p.plato.nombre : "?", cant: p.cantidad, precio: precio });
+                grupos[id].totalMesa += (precio * p.cantidad);
+            });
+
+            const listaMesas = Object.values(grupos).sort((a, b) => b.idReserva - a.idReserva);
+            contadorMesas.textContent = `${listaMesas.length} Mesas Activas`;
+
+            listaMesas.forEach(mesa => {
+                let itemsHtml = `<ul class="list-unstyled mb-0">`;
+                mesa.items.forEach(i => {
+                    itemsHtml += `
+                        <li class="d-flex justify-content-between mb-1 border-bottom pb-1">
+                            <span><span class="badge bg-secondary me-2">${i.cant}</span>${i.nombre}</span>
+                            <div><small class="text-muted me-2">$${i.precio}</small>
+                            <div class="btn-group btn-group-sm">
+                                <a href="/Home/EditarPedido?id=${i.id}" class="btn btn-link text-warning p-0"><i class="bi bi-pencil-square"></i></a>
+                                <button class="btn btn-link text-danger p-0 ms-1" onclick="borrarPedidoIndividual(${i.id})"><i class="bi bi-x-circle-fill"></i></button>
+                            </div></div>
+                        </li>`;
+                });
+                itemsHtml += `</ul>`;
+
+                const totalFmt = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(mesa.totalMesa);
+                const horaFmt = mesa.hora ? mesa.hora.substring(0, 5) : "--:--";
+
+                const row = `
+                    <tr class="align-top">
+                        <td class="ps-4 pt-3">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-danger text-white rounded-circle d-flex justify-content-center align-items-center me-3 shadow-sm" style="width: 45px; height: 45px;">
+                                    <h5 class="mb-0 fw-bold">${mesa.idMesa}</h5>
+                                </div>
+                                <div><span class="d-block fw-bold text-dark">${mesa.cliente}</span><small class="text-muted">Reserva #${mesa.idReserva}</small></div>
+                            </div>
+                        </td>
+                        <td class="pt-3"><span class="badge bg-light text-dark border"><i class="bi bi-clock me-1"></i>${horaFmt}</span></td>
+                        <td class="pt-3"><div class="bg-light p-2 rounded border">${itemsHtml}</div></td>
+                        <td class="text-end pt-3 pe-4">
+                            <h5 class="fw-bold text-success mb-2">${totalFmt}</h5>
+                            <button class="btn btn-success btn-sm shadow-sm w-100"
+                                    onclick="abrirModalCobro(${mesa.idReserva}, ${mesa.totalMesa}, '${mesa.cliente}', ${mesa.idMesa})">
+                                <i class="bi bi-receipt me-1"></i> Cerrar Mesa
+                            </button>
+                        </td>
+                    </tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        // --- MODAL Y COBRO ---
+        function abrirModalCobro(id, total, cliente, mesa) {
+            modalIdReserva.value = id;
+            modalTotalDisplay.textContent = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(total);
+            modalMesaInfo.textContent = `Mesa ${mesa} - ${cliente}`;
+            cobrarModal.show();
+        }
+
+        async function procesarCobro() {
+            const idReserva = modalIdReserva.value;
+            const metodoPago = document.querySelector('input[name="metodoPago"]:checked').value;
+
+            try {
+                const response = await fetch(FACTURAS_URL, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ idReserva: parseInt(idReserva), metodoPago: metodoPago, total: 0 })
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    cobrarModal.hide();
+                    alert("¡Mesa cerrada exitosamente!");
+                    // RECARGAR: Ahora la mesa desaparecerá porque ya tiene factura
+                    fetchPedidos();
+                } else {
+                    alert("Error: " + result.message);
+                }
+            } catch (error) { alert("Error de conexión."); }
+        }
+
+        // GRÁFICOS & UTILS
+        function renderPopularityChart(data) {
+            const ctx = document.getElementById('popularidadChart').getContext('2d');
+            const conteo = {}; data.forEach(p => { const n = p.plato ? p.plato.nombre : "?"; conteo[n] = (conteo[n] || 0) + p.cantidad; });
+            if(chartPop) chartPop.destroy();
+            chartPop = new Chart(ctx, { type: 'doughnut', data: { labels: Object.keys(conteo), datasets: [{ data: Object.values(conteo), backgroundColor: ['#ff6b6b','#fcc419','#51cf66','#339af0'], borderWidth:0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins:{legend:{position:'bottom'}} } });
+        }
+
+        function renderRevenueChart(data) {
+            const ctx = document.getElementById('ingresosChart').getContext('2d');
+            const ing = {}; data.forEach(p => { const n = p.plato ? p.plato.nombre : "?"; ing[n] = (ing[n]||0) + ((p.plato?p.plato.precio:0)*p.cantidad); });
+            const sorted = Object.keys(ing).sort((a,b)=>ing[b]-ing[a]);
+            if(chartIng) chartIng.destroy();
+            chartIng = new Chart(ctx, { type: 'bar', data: { labels: sorted, datasets: [{ label: 'Ingresos', data: sorted.map(k=>ing[k]), backgroundColor: '#20c997', borderRadius:4 }] }, options: { indexAxis:'y', responsive: true, maintainAspectRatio: false, plugins:{legend:{display:false}} } });
+        }
+
+        function showError(msg) { errorView.textContent = msg; errorView.style.display = 'block'; }
+        async function borrarPedidoIndividual(id) {
+            if(confirm("¿Borrar ítem?")) {
+                await fetch(`${PEDIDOS_URL}/${id}`, { method:'DELETE', headers:{'Authorization':`Bearer ${token}`} });
+                fetchPedidos();
+            }
+        }
+    </script>
+}

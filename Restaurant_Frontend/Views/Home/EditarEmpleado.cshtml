@@ -1,0 +1,140 @@
+﻿@{
+    ViewData["Title"] = "Editar Personal";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="card-header text-white p-4 text-center" style="background: linear-gradient(135deg, #520dc2, #2a0661);">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-person-gear me-2"></i>Actualizar Datos</h3>
+                </div>
+                <div class="card-body p-4 p-md-5 bg-white">
+
+                    <div id="loading" class="text-center py-3"><div class="spinner-border text-primary"></div></div>
+                    <div id="alertError" class="alert alert-danger border-0 shadow-sm" style="display:none;"></div>
+
+                    <form id="formEdit" style="display:none;">
+                        <input type="hidden" id="idEmpleado">
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Nombre</label>
+                                <input type="text" class="form-control" id="nombre" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Apellido</label>
+                                <input type="text" class="form-control" id="apellido" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Puesto / Cargo</label>
+                            <select class="form-select" id="rol" required>
+                                <option value="Administrador">Administrador</option>
+                                <option value="Mesero">Mesero</option>
+                                <option value="Cocinero">Cocinero</option>
+                                <option value="Cajero">Cajero</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Email</label>
+                            <input type="email" class="form-control" id="correo" required>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-secondary">Nueva Contraseña (Opcional)</label>
+                            <input type="password" class="form-control" id="clave" placeholder="Dejar en blanco para mantener la actual">
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-lg text-white fw-bold shadow" style="background-color: #6610f2;">Guardar Cambios</button>
+                            <a href="/Home/Empleados" class="btn btn-light text-muted">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const id = @ViewBag.EmpleadoId;
+        const token = localStorage.getItem('jwtToken');
+        const API_URL = `https://localhost:44367/api/Empleados/${id}`;
+
+        const form = document.getElementById("formEdit");
+        const loading = document.getElementById("loading");
+        const alertDiv = document.getElementById("alertError");
+
+        // 1. Cargar Datos
+        document.addEventListener("DOMContentLoaded", async () => {
+            try {
+                const res = await fetch(API_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+                const json = await res.json();
+
+                if(json.success) {
+                    const e = json.data;
+                    // Asignar valores a los inputs
+                    document.getElementById("idEmpleado").value = e.idEmpleado;
+                    document.getElementById("nombre").value = e.nombre;
+                    document.getElementById("apellido").value = e.apellido || "";
+
+                    // Lectura Correcta
+                    document.getElementById("rol").value = e.puesto; // 'puesto'
+                    document.getElementById("correo").value = e.email; // 'email'
+
+                    // Guardar password actual por si no la cambian
+                    form.dataset.oldPass = e.password;
+
+                    loading.style.display = 'none';
+                    form.style.display = 'block';
+                } else {
+                    alertDiv.textContent = "Error cargando datos";
+                    alertDiv.style.display = 'block';
+                }
+            } catch(err) { console.error(err); }
+        });
+
+        // 2. Guardar
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            alertDiv.style.display = 'none';
+
+            const nuevaClave = document.getElementById("clave").value;
+
+            // Objeto con nombres correctos para el Backend
+            const data = {
+                idEmpleado: id,
+                nombre: document.getElementById("nombre").value,
+                apellido: document.getElementById("apellido").value,
+                puesto: document.getElementById("rol").value, // 'puesto'
+                email: document.getElementById("correo").value, // 'email'
+                password: nuevaClave ? nuevaClave : form.dataset.oldPass // 'password'
+            };
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const json = await res.json();
+
+                if(res.ok && json.success) {
+                    alert("Datos actualizados.");
+                    window.location.href = "/Home/Empleados";
+                } else {
+                    alertDiv.textContent = json.message || "Error al actualizar";
+                    alertDiv.style.display = 'block';
+                }
+            } catch(err) {
+                alertDiv.textContent = "Error de conexión";
+                alertDiv.style.display = 'block';
+            }
+        });
+    </script>
+}

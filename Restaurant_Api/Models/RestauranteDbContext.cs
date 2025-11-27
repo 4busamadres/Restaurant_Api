@@ -101,7 +101,6 @@ namespace Restaurant_Api
                 e.Property(x => x.IdFactura).HasColumnName("id_factura");
                 e.Property(x => x.IdReserva).HasColumnName("id_reserva");
                 e.Property(x => x.Total).HasColumnName("total").HasPrecision(10, 2);
-                e.Property(x => x.FechaFactura).HasColumnName("fecha_factura");
 
                 e.HasOne(x => x.Reserva).WithMany().HasForeignKey(x => x.IdReserva);
             });

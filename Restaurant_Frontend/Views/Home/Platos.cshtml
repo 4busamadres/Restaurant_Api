@@ -1,0 +1,144 @@
+﻿@{
+    ViewData["Title"] = "Menú del Restaurante";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="display-6 fw-bold text-dark">
+        <i class="bi bi-journal-richtext me-2" style="color: #d63384;"></i>Menú & Carta
+    </h1>
+    <a asp-controller="Home" asp-action="AgregarPlato" class="btn text-white shadow-sm px-4 rounded-pill" style="background-color: #d63384;">
+        <i class="bi bi-plus-lg me-2"></i>Nuevo Plato
+    </a>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6 mx-auto">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white border-bottom-0 pt-3 text-center">
+                <h5 class="mb-0 fw-bold text-secondary fs-6 text-uppercase ls-1">
+                    <i class="bi bi-pie-chart-fill me-2" style="color: #e64980;"></i>Composición del Menú
+                </h5>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 200px; width: 100%;">
+                    <canvas id="menuChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4">
+    <div class="card-header bg-white py-3">
+        <div class="input-group">
+            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" id="buscador" class="form-control border-start-0 bg-light" placeholder="Buscar plato por nombre o categoría...">
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light text-uppercase text-secondary text-xs">
+                    <tr>
+                        <th class="ps-4">Nombre / Descripción</th>
+                        <th>Categoría</th>
+                        <th class="text-end">Precio</th>
+                        <th class="text-end pe-4">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaPlatos">
+                    <tr><td colspan="4" class="text-center py-5"><div class="spinner-border text-danger"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const API_URL = "https://localhost:44367/api/Platos";
+        const tabla = document.getElementById("tablaPlatos");
+        let platosList = [];
+        let chartMenu = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const token = localStorage.getItem('jwtToken');
+            if(!token) { window.location.href = "/Home/Login"; return; }
+            fetchPlatos(token);
+        });
+
+        async function fetchPlatos(token) {
+            try {
+                const res = await fetch(API_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+                const json = await res.json();
+                if(json.success) {
+                    platosList = json.data;
+                    renderTable(platosList);
+                    renderChart(platosList);
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function renderTable(lista) {
+            tabla.innerHTML = "";
+            if(lista.length === 0) { tabla.innerHTML = '<tr><td colspan="4" class="text-center py-4">El menú está vacío.</td></tr>'; return; }
+
+            lista.forEach(p => {
+                // Icono según categoría
+                let icon = "bi-egg-fried";
+                let badgeColor = "bg-secondary";
+
+                if(p.categoria === "Entrada") { icon = "bi-egg"; badgeColor = "bg-info text-dark"; }
+                else if(p.categoria === "Fondo") { icon = "bi-egg-fried"; badgeColor = "bg-success"; }
+                else if(p.categoria === "Postre") { icon = "bi-cup-hot"; badgeColor = "bg-warning text-dark"; }
+                else if(p.categoria === "Bebestible") { icon = "bi-cup-straw"; badgeColor = "bg-primary"; }
+
+                const precioFmt = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(p.precio);
+
+                const row = `
+                    <tr>
+                        <td class="ps-4">
+                            <span class="fw-bold text-dark d-block">${p.nombre}</span>
+                            <small class="text-muted text-wrap" style="max-width: 300px; display:block;">${p.descripcion}</small>
+                        </td>
+                        <td><span class="badge ${badgeColor} bg-opacity-75"><i class="bi ${icon} me-1"></i>${p.categoria}</span></td>
+                        <td class="text-end fw-bold text-dark">${precioFmt}</td>
+                        <td class="text-end pe-4">
+                            <a href="/Home/EditarPlato?id=${p.idPlato}" class="btn btn-outline-primary btn-sm border-0"><i class="bi bi-pencil-square"></i></a>
+                            <button onclick="borrar(${p.idPlato})" class="btn btn-outline-danger btn-sm border-0"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>`;
+                tabla.innerHTML += row;
+            });
+        }
+
+        function renderChart(platos) {
+            const ctx = document.getElementById('menuChart').getContext('2d');
+            const conteo = {};
+            platos.forEach(p => { conteo[p.categoria] = (conteo[p.categoria] || 0) + 1; });
+
+            if(chartMenu) chartMenu.destroy();
+            chartMenu = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(conteo),
+                    datasets: [{ data: Object.values(conteo), backgroundColor: ['#0dcaf0', '#198754', '#ffc107', '#0d6efd', '#6f42c1'], borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } }, layout: { padding: 10 } }
+            });
+        }
+
+        document.getElementById("buscador").addEventListener("input", (e) => {
+            const term = e.target.value.toLowerCase();
+            renderTable(platosList.filter(x => x.nombre.toLowerCase().includes(term) || x.categoria.toLowerCase().includes(term)));
+        });
+
+        async function borrar(id) {
+            if(confirm("¿Borrar este plato del menú?")) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${localStorage.getItem('jwtToken')}` } });
+                fetchPlatos(localStorage.getItem('jwtToken'));
+            }
+        }
+    </script>
+}

@@ -1,0 +1,262 @@
+﻿@{
+    ViewData["Title"] = "Nueva Reserva";
+}
+
+<style>
+    .form-control:focus, .form-select:focus {
+        border-color: #ff6b6b;
+        box-shadow: 0 0 0 0.25rem rgba(255, 107, 107, 0.25);
+    }
+
+    .input-group-text {
+        background-color: #fff5f5;
+        border-color: #ced4da;
+        color: #e03131;
+    }
+
+    .card-header-gradient {
+        background: linear-gradient(45deg, #ff6b6b, #f03e3e);
+        color: white;
+    }
+</style>
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <a asp-controller="Home" asp-action="Reservas" class="text-decoration-none text-secondary d-flex align-items-center" style="width: fit-content;">
+            <i class="bi bi-arrow-left-circle-fill me-2 fs-4 text-danger"></i>
+            <span class="fw-semibold">Volver al listado</span>
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+
+                <div class="card-header card-header-gradient p-4 text-center">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-journal-plus me-2"></i>Crear Reserva</h3>
+                    <p class="mb-0 opacity-75 small">Complete los datos para agendar una nueva mesa</p>
+                </div>
+
+                <div class="card-body p-4 p-md-5 bg-white">
+
+                    <div id="formAlertSuccess" class="alert alert-success border-0 align-items-center shadow-sm" role="alert" style="display: none;">
+                        <i class="bi bi-check-circle-fill me-2 fs-4"></i>
+                        <div><strong>¡Excelente!</strong> <span id="msgSuccess"></span></div>
+                    </div>
+                    <div id="formAlertError" class="alert alert-danger border-0 align-items-center shadow-sm" role="alert" style="display: none;">
+                        <i class="bi bi-exclamation-triangle-fill me-2 fs-4"></i>
+                        <div><strong>Error:</strong> <span id="msgError"></span></div>
+                    </div>
+
+                    <form id="addReservaForm" novalidate>
+
+                        <div class="mb-4">
+                            <label for="selectCliente" class="form-label fw-bold text-secondary small text-uppercase">Cliente</label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-person-fill"></i></span>
+                                <select class="form-select border-start-0 rounded-end-3 ps-0" id="selectCliente" required style="cursor: pointer;">
+                                    <option value="">Cargando lista...</option>
+                                </select>
+                                <div class="invalid-feedback">Por favor seleccione un cliente.</div>
+                            </div>
+                            <div class="form-text text-end"><small><a href="/Home/Clientes" class="text-decoration-none text-danger">¿Nuevo cliente? Créalo aquí</a></small></div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="idMesa" class="form-label fw-bold text-secondary small text-uppercase">Mesa Asignada</label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-table"></i></span>
+                                <input type="number" class="form-control border-start-0 rounded-end-3 ps-0" id="idMesa" placeholder="Ej: 5" min="1" required>
+                                <div class="invalid-feedback">Indique el número de mesa.</div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="fecha" class="form-label fw-bold text-secondary small text-uppercase">Fecha</label>
+                                <div class="input-group input-group-lg">
+                                    <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-calendar-event"></i></span>
+                                    <input type="date" class="form-control border-start-0 rounded-end-3 ps-0" id="fecha" required>
+                                    <div class="invalid-feedback">Fecha requerida.</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="hora" class="form-label fw-bold text-secondary small text-uppercase">Hora</label>
+                                <div class="input-group input-group-lg">
+                                    <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-clock"></i></span>
+                                    <input type="time" class="form-control border-start-0 rounded-end-3 ps-0" id="hora" required>
+                                    <div class="invalid-feedback">Hora requerida.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4 opacity-25">
+
+                        <div class="d-grid">
+                            <button type="submit" id="submitButton" class="btn btn-danger btn-lg rounded-3 py-3 fw-bold shadow transition-hover">
+                                <span id="submitButtonText"><i class="bi bi-check-lg me-2"></i>Confirmar Reserva</span>
+                                <span id="submitButtonSpinner" class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="display: none;"></span>
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // URLs
+        const API_URL = "https://localhost:44367";
+        const RESERVAS_URL = `${API_URL}/api/Reservas`;
+        const CLIENTES_URL = `${API_URL}/api/Clientes`;
+
+        // Elementos
+        const addReservaForm = document.getElementById("addReservaForm");
+        const submitButton = document.getElementById("submitButton");
+        const alertSuccess = document.getElementById("formAlertSuccess");
+        const alertError = document.getElementById("formAlertError");
+        const msgSuccess = document.getElementById("msgSuccess");
+        const msgError = document.getElementById("msgError");
+        const selectCliente = document.getElementById("selectCliente");
+
+        let token = null;
+
+        // 1. INICIALIZACIÓN
+        document.addEventListener("DOMContentLoaded", () => {
+            token = localStorage.getItem('jwtToken');
+            if (!token) {
+                window.location.href = "/Home/Login";
+                return;
+            }
+
+            // Asegurar que las alertas estén ocultas al cargar
+            hideAlerts();
+
+            // Pre-llenar fecha con el día de hoy
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById("fecha").value = today;
+
+            cargarClientes(token);
+        });
+
+        // 2. CARGAR CLIENTES
+        async function cargarClientes(token) {
+            try {
+                const response = await fetch(CLIENTES_URL, {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success && result.data) {
+                        selectCliente.innerHTML = '<option value="">-- Seleccionar Cliente --</option>';
+                        result.data.forEach(cliente => {
+                            const option = document.createElement('option');
+                            option.value = cliente.idCliente;
+                            option.textContent = `${cliente.nombre} ${cliente.apellido || ''}`;
+                            selectCliente.appendChild(option);
+                        });
+                    } else {
+                        showError("No se encontraron clientes.");
+                    }
+                } else {
+                    showError("Error al cargar clientes.");
+                }
+            } catch (error) {
+                console.error(error);
+                showError("Error de conexión (Clientes).");
+            }
+        }
+
+        // 3. ENVIAR FORMULARIO
+        addReservaForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            hideAlerts(); // Limpiar cualquier mensaje previo
+
+            if (!addReservaForm.checkValidity()) {
+                e.stopPropagation();
+                addReservaForm.classList.add('was-validated');
+                return;
+            }
+
+            setLoading(true);
+
+            const nuevaReserva = {
+                idCliente: parseInt(selectCliente.value),
+                idMesa: parseInt(document.getElementById('idMesa').value),
+                fecha: document.getElementById('fecha').value,
+                hora: document.getElementById('hora').value + ":00"
+            };
+
+            try {
+                const response = await fetch(RESERVAS_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(nuevaReserva)
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showSuccess(`Reserva registrada correctamente.`);
+                    addReservaForm.reset();
+                    addReservaForm.classList.remove('was-validated');
+
+                    document.getElementById("fecha").value = new Date().toISOString().split('T')[0];
+
+                    setTimeout(() => window.location.href = "/Home/Reservas", 2000);
+                } else {
+                    showError(result.message || "No se pudo crear la reserva.");
+                }
+
+            } catch (error) {
+                console.error(error);
+                showError("Error de conexión con el servidor.");
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // UTILS
+        function setLoading(isLoading) {
+            const btnText = document.getElementById("submitButtonText");
+            const btnSpinner = document.getElementById("submitButtonSpinner");
+            submitButton.disabled = isLoading;
+            if (isLoading) {
+                btnText.style.display = 'none';
+                btnSpinner.style.display = 'inline-block';
+            } else {
+                btnText.style.display = 'inline';
+                btnSpinner.style.display = 'none';
+            }
+        }
+
+        function hideAlerts() {
+            alertSuccess.style.display = 'none';
+            alertError.style.display = 'none';
+        }
+
+        function showSuccess(message) {
+            hideAlerts();
+            msgSuccess.textContent = message;
+            // Usamos 'flex' aquí para que se vea bien, ya que quitamos 'd-flex' del HTML
+            alertSuccess.style.display = 'flex';
+        }
+
+        function showError(message) {
+            hideAlerts();
+            msgError.textContent = message;
+            // Usamos 'flex' aquí también
+            alertError.style.display = 'flex';
+        }
+    </script>
+}

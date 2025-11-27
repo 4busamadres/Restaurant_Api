@@ -1,0 +1,85 @@
+﻿@{
+    ViewData["Title"] = "Nueva Mesa";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="card-header text-white p-4 text-center" style="background: linear-gradient(135deg, #20c997, #0ca678);">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-plus-square-dotted me-2"></i>Configurar Mesa</h3>
+                </div>
+                <div class="card-body p-4 p-md-5 bg-white">
+                    <div id="alertError" class="alert alert-danger shadow-sm" style="display:none;"></div>
+
+                    <form id="formMesa" novalidate>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Número de Mesa</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-123"></i></span>
+                                <input type="number" class="form-control" id="numero" placeholder="Ej: 15" required min="1">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Capacidad (Personas)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-people"></i></span>
+                                <input type="number" class="form-control" id="capacidad" placeholder="Ej: 4" required min="1">
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-secondary">Estado Inicial</label>
+                            <select class="form-select" id="estado">
+                                <option value="Disponible">Disponible</option>
+                                <option value="Ocupada">Ocupada</option>
+                                <option value="Reservada">Reservada</option>
+                                <option value="Mantenimiento">Mantenimiento</option>
+                            </select>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn text-white fw-bold shadow btn-lg" style="background-color: #20c997;">Guardar Mesa</button>
+                            <a href="/Home/Mesas" class="btn btn-light text-muted">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("formMesa").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            document.getElementById("alertError").style.display = 'none';
+
+            const data = {
+                numero: parseInt(document.getElementById("numero").value),
+                capacidad: parseInt(document.getElementById("capacidad").value),
+                estado: document.getElementById("estado").value
+            };
+
+            try {
+                const res = await fetch("https://localhost:44367/api/Mesas", {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const json = await res.json();
+                if(res.ok && json.success) {
+                    window.location.href = "/Home/Mesas";
+                } else {
+                    document.getElementById("alertError").textContent = json.message || "Error";
+                    document.getElementById("alertError").style.display = 'block';
+                }
+            } catch(err) { console.error(err); }
+        });
+    </script>
+}

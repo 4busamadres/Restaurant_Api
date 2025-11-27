@@ -1,0 +1,68 @@
+
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+
+body {
+    margin-bottom: 60px;
+}
+
+/* --- ESTILOS DE IMPRESIÓN (TICKET) --- */
+@media print {
+    /* 1. Ocultar interfaz de usuario */
+    header, footer, .navbar, .btn, .no-print, .card-header, .alert, form, .breadcrumb {
+        display: none !important;
+    }
+
+    /* 2. Configurar hoja */
+    body {
+        background: white !important;
+        font-family: 'Courier New', Courier, monospace; /* Fuente monoespaciada tipo ticket */
+        color: black;
+        margin: 0;
+        padding: 10px;
+    }
+
+    /* 3. Limpiar contenedores para que ocupen el ancho del papel */
+    .container, .card, .card-body, .row, .col-md-12 {
+        border: none !important;
+        box-shadow: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+    }
+
+    /* 4. Ajustes de Tabla */
+    table {
+        width: 100% !important;
+        border-collapse: collapse;
+    }
+
+    th, td {
+        border-bottom: 1px dashed #000; /* Línea punteada tipo ticket */
+        padding: 5px 0;
+        font-size: 12px;
+    }
+
+    /* 5. Asegurar que los textos se vean negros */
+    .text-success, .text-danger, .text-primary, .text-muted {
+        color: black !important;
+    }
+}

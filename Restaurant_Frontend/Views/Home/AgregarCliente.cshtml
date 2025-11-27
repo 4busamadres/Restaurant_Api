@@ -1,0 +1,81 @@
+﻿@{
+    ViewData["Title"] = "Nuevo Cliente";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="card-header bg-primary text-white p-4 text-center" style="background: linear-gradient(135deg, #0d6efd, #0a58ca);">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-person-plus-fill me-2"></i>Registrar Cliente</h3>
+                </div>
+                <div class="card-body p-4 bg-white">
+                    <form id="formCliente" novalidate>
+
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-bold small">Nombre</label>
+                                <input type="text" class="form-control" id="nombre" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-bold small">Apellido</label>
+                                <input type="text" class="form-control" id="apellido">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small">Correo Electrónico</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+                                <input type="email" class="form-control" id="correo" placeholder="cliente@email.com">
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small">Teléfono</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-telephone"></i></span>
+                                <input type="tel" class="form-control" id="telefono" placeholder="+56 9...">
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg rounded-3 shadow fw-bold">Guardar Cliente</button>
+                            <a href="/Home/Clientes" class="btn btn-light text-muted">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("formCliente").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const token = localStorage.getItem('jwtToken');
+
+            const data = {
+                nombre: document.getElementById("nombre").value,
+                apellido: document.getElementById("apellido").value,
+                correo: document.getElementById("correo").value,
+                telefono: document.getElementById("telefono").value,
+                fechaRegistro: new Date().toISOString()
+            };
+
+            const res = await fetch("https://localhost:44367/api/Clientes", {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if(res.ok) {
+                alert("Cliente guardado con éxito");
+                window.location.href = "/Home/Clientes";
+            } else {
+                alert("Error al guardar");
+            }
+        });
+    </script>
+}

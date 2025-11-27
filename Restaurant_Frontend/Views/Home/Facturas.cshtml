@@ -1,0 +1,327 @@
+﻿@{
+    ViewData["Title"] = "Historial de Facturas";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="display-6 fw-bold text-dark">
+            <i class="bi bi-receipt-cutoff me-2 text-success"></i>Control de Caja
+        </h1>
+        <p class="text-muted mb-0">Historial de transacciones y cierre de mesas</p>
+    </div>
+    <button onclick="window.print()" class="btn btn-outline-secondary btn-sm d-none d-md-inline-block">
+        <i class="bi bi-printer me-1"></i> Imprimir Reporte
+    </button>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4 mb-3 mb-md-0">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0 bg-success bg-opacity-10 p-3 rounded">
+                        <i class="bi bi-cash-coin text-success fs-1"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h6 class="text-muted text-uppercase fw-bold small mb-1">Ingresos Totales</h6>
+                        <h2 class="mb-0 fw-bold text-dark" id="kpiTotalVentas">$0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3 mb-md-0">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0 bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="bi bi-receipt text-primary fs-1"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h6 class="text-muted text-uppercase fw-bold small mb-1">Total Facturas</h6>
+                        <h2 class="mb-0 fw-bold text-dark" id="kpiCantidadFacturas">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0 bg-info bg-opacity-10 p-3 rounded">
+                        <i class="bi bi-graph-up-arrow text-info fs-1"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h6 class="text-muted text-uppercase fw-bold small mb-1">Ticket Promedio</h6>
+                        <h2 class="mb-0 fw-bold text-dark" id="kpiTicketPromedio">$0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-lg-8 mb-4 mb-lg-0">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white pt-3 border-0">
+                <h5 class="fw-bold text-secondary mb-0"><i class="bi bi-activity me-2 text-primary"></i>Evolución de Ventas (Por Día)</h5>
+            </div>
+            <div class="card-body">
+                <div style="height: 300px; width: 100%;">
+                    <canvas id="chartVentas"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white pt-3 border-0">
+                <h5 class="fw-bold text-secondary mb-0"><i class="bi bi-wallet2 me-2 text-warning"></i>Métodos de Pago</h5>
+            </div>
+            <div class="card-body">
+                <div style="height: 300px; width: 100%;">
+                    <canvas id="chartPagos"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-table me-2"></i>Detalle de Movimientos</h5>
+    </div>
+    <div class="card-body p-0">
+        <div id="errorView" class="alert alert-danger m-3" role="alert" style="display: none;"></div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">N° Factura</th>
+                        <th>Fecha y Hora</th>
+                        <th>Cliente / Reserva</th>
+                        <th class="text-center">Método</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end pe-4">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaFacturasBody">
+                    <tr><td colspan="6" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        // CONFIG
+        const API_URL = "https://localhost:44367";
+        const FACTURAS_URL = `${API_URL}/api/Facturas`;
+
+        // DOM
+        const tableBody = document.getElementById("tablaFacturasBody");
+        const errorView = document.getElementById("errorView");
+
+        // KPIs DOM
+        const kpiTotal = document.getElementById("kpiTotalVentas");
+        const kpiCount = document.getElementById("kpiCantidadFacturas");
+        const kpiAvg = document.getElementById("kpiTicketPromedio");
+
+        let chartLine = null;
+        let chartDoughnut = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const token = localStorage.getItem('jwtToken');
+            if (!token) { window.location.href = "/Home/Login"; return; }
+            fetchFacturas(token);
+        });
+
+        async function fetchFacturas(token) {
+            try {
+                const response = await fetch(FACTURAS_URL, {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        const facturas = result.data;
+
+                        // Ordenar: Más recientes primero para la tabla
+                        facturas.sort((a, b) => new Date(b.fechaEmision) - new Date(a.fechaEmision));
+
+                        renderTable(facturas);
+                        calculateKPIs(facturas);
+                        renderSalesChart(facturas);
+                        renderPaymentChart(facturas);
+                    } else {
+                        showError(result.message);
+                    }
+                } else if (response.status === 401) {
+                    window.location.href = "/Home/Login";
+                } else {
+                    showError("Error al cargar facturas.");
+                }
+            } catch (error) {
+                console.error(error);
+                showError("Error de conexión.");
+            }
+        }
+
+        // --- 1. TABLA ---
+        function renderTable(facturas) {
+            tableBody.innerHTML = "";
+
+            if (facturas.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-muted">No hay movimientos registrados.</td></tr>`;
+                return;
+            }
+
+            facturas.forEach(f => {
+                const fecha = new Date(f.fechaEmision);
+                const fechaFmt = fecha.toLocaleDateString('es-ES') + " " + fecha.toLocaleTimeString('es-ES', {hour:'2-digit', minute:'2-digit'});
+                const totalFmt = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(f.total);
+
+                // Nombre Cliente (Manejando nulos por si la reserva se borró)
+                const clienteNombre = (f.reserva && f.reserva.cliente) ? f.reserva.cliente.nombre : "Desconocido";
+                const reservaId = f.idReserva;
+
+                // Badges para método de pago
+                let badgeClass = "bg-secondary";
+                let iconClass = "bi-cash";
+                if(f.metodoPago === "Efectivo") { badgeClass = "bg-success"; iconClass = "bi-cash-coin"; }
+                else if(f.metodoPago === "Tarjeta") { badgeClass = "bg-primary"; iconClass = "bi-credit-card"; }
+                else if(f.metodoPago === "Transferencia") { badgeClass = "bg-info text-dark"; iconClass = "bi-phone"; }
+
+                const row = `
+                    <tr>
+                        <td class="ps-4 fw-bold">#${f.idFactura}</td>
+                        <td><span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>${fechaFmt}</span></td>
+                        <td>
+                            <span class="fw-bold text-dark d-block">${clienteNombre}</span>
+                            <small class="text-muted">Reserva #${reservaId}</small>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge ${badgeClass} bg-opacity-75"><i class="bi ${iconClass} me-1"></i>${f.metodoPago}</span>
+                        </td>
+                        <td class="text-end fw-bold text-success fs-6">${totalFmt}</td>
+                        <td class="text-end pe-4">
+                            <button class="btn btn-outline-danger btn-sm" onclick="anularFactura(${f.idFactura})" title="Anular Venta">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        // --- 2. KPIs ---
+        function calculateKPIs(facturas) {
+            const totalVentas = facturas.reduce((sum, f) => sum + f.total, 0);
+            const cantidad = facturas.length;
+            const promedio = cantidad > 0 ? totalVentas / cantidad : 0;
+
+            kpiTotal.textContent = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(totalVentas);
+            kpiCount.textContent = cantidad;
+            kpiTicketPromedio.textContent = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(promedio);
+        }
+
+        // --- 3. GRÁFICO LÍNEA (VENTAS POR DÍA) ---
+        function renderSalesChart(facturas) {
+            const ctx = document.getElementById('chartVentas').getContext('2d');
+
+            // Agrupar ventas por fecha (YYYY-MM-DD)
+            const ventasPorDia = {};
+            // Clonar y ordenar cronológicamente (Ascendente) para el gráfico
+            const cronologico = [...facturas].sort((a, b) => new Date(a.fechaEmision) - new Date(b.fechaEmision));
+
+            cronologico.forEach(f => {
+                const fecha = f.fechaEmision.split('T')[0];
+                ventasPorDia[fecha] = (ventasPorDia[fecha] || 0) + f.total;
+            });
+
+            const labels = Object.keys(ventasPorDia);
+            const data = Object.values(ventasPorDia);
+
+            if (chartLine) chartLine.destroy();
+
+            chartLine = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Ventas ($)',
+                        data: data,
+                        borderColor: '#0d6efd', // Azul Bootstrap
+                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, grid: { borderDash: [5, 5] } }, x: { grid: { display: false } } }
+                }
+            });
+        }
+
+        // --- 4. GRÁFICO DONA (MÉTODOS DE PAGO) ---
+        function renderPaymentChart(facturas) {
+            const ctx = document.getElementById('chartPagos').getContext('2d');
+
+            const metodos = {};
+            facturas.forEach(f => {
+                metodos[f.metodoPago] = (metodos[f.metodoPago] || 0) + 1;
+            });
+
+            if (chartDoughnut) chartDoughnut.destroy();
+
+            chartDoughnut = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(metodos),
+                    datasets: [{
+                        data: Object.values(metodos),
+                        backgroundColor: ['#198754', '#0d6efd', '#0dcaf0', '#ffc107'], // Colores Bootstrap
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    layout: { padding: 20 }
+                }
+            });
+        }
+
+        function showError(msg) { errorView.textContent = msg; errorView.style.display = 'block'; }
+
+        async function anularFactura(id) {
+            if(!confirm("¿Desea ANULAR esta factura? Esta acción no se puede deshacer y afectará los totales.")) return;
+
+            const token = localStorage.getItem('jwtToken');
+            try {
+                const res = await fetch(`${FACTURAS_URL}/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if(res.ok) fetchFacturas(token);
+                else alert("Error al anular.");
+            } catch(e) { alert("Error de conexión."); }
+        }
+    </script>
+}

@@ -1,0 +1,109 @@
+﻿@{
+    ViewData["Title"] = "Nuevo Empleado";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="card-header text-white p-4 text-center" style="background: linear-gradient(135deg, #6610f2, #3d0a91);">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-person-badge-fill me-2"></i>Contratar Personal</h3>
+                </div>
+                <div class="card-body p-4 p-md-5 bg-white">
+
+                    <div id="alertError" class="alert alert-danger border-0 shadow-sm" style="display:none;"></div>
+
+                    <form id="formEmpleado" novalidate>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Nombre</label>
+                                <input type="text" class="form-control" id="nombre" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold small text-secondary">Apellido</label>
+                                <input type="text" class="form-control" id="apellido" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Puesto / Cargo</label>
+                            <select class="form-select" id="rol" required>
+                                <option value="">-- Seleccione Puesto --</option>
+                                <option value="Administrador">Administrador</option>
+                                <option value="Mesero">Mesero</option>
+                                <option value="Cocinero">Cocinero</option>
+                                <option value="Cajero">Cajero</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">Email Corporativo</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+                                <input type="email" class="form-control" id="correo" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold small text-secondary">Contraseña Inicial</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-key"></i></span>
+                                <input type="password" class="form-control" id="clave" required>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-lg text-white fw-bold shadow" style="background-color: #6610f2;">Registrar</button>
+                            <a href="/Home/Empleados" class="btn btn-light text-muted">Volver</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const form = document.getElementById("formEmpleado");
+        const alertDiv = document.getElementById("alertError");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            alertDiv.style.display = 'none';
+
+            // Mapeo correcto a tu modelo Backend
+            const data = {
+                nombre: document.getElementById("nombre").value,
+                apellido: document.getElementById("apellido").value,
+                puesto: document.getElementById("rol").value,   // <-- Importante: 'puesto'
+                email: document.getElementById("correo").value, // <-- Importante: 'email'
+                password: document.getElementById("clave").value // <-- Importante: 'password'
+            };
+
+            try {
+                const res = await fetch("https://localhost:44367/api/Empleados", {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const json = await res.json();
+
+                if(res.ok && json.success) {
+                    alert("Empleado registrado exitosamente.");
+                    window.location.href = "/Home/Empleados";
+                } else {
+                    alertDiv.textContent = json.message || "Error al registrar";
+                    alertDiv.style.display = 'block';
+                }
+            } catch (err) {
+                alertDiv.textContent = "Error de conexión";
+                alertDiv.style.display = 'block';
+            }
+        });
+    </script>
+}

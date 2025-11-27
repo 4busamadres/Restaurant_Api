@@ -10,5 +10,8 @@ namespace Restaurant_Api.Models
         public string Puesto { get; set; } = "";
         public decimal? Salario { get; set; }   // en BD es NULL
         public DateTime FechaIngreso { get; set; }
+
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
     }
 }

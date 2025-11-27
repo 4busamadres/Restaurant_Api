@@ -1,0 +1,344 @@
+﻿@{
+    ViewData["Title"] = "Nuevo Pedido";
+}
+
+<style>
+    .form-control:focus, .form-select:focus {
+        border-color: #ff922b;
+        box-shadow: 0 0 0 0.25rem rgba(255, 146, 43, 0.25);
+    }
+
+    .input-group-text {
+        background-color: #fff4e6;
+        border-color: #ced4da;
+        color: #e8590c;
+    }
+
+    .card-header-gradient {
+        background: linear-gradient(135deg, #ff922b 0%, #fd7e14 100%);
+        color: white;
+    }
+
+    .btn-add {
+        background-color: #fab005;
+        color: white;
+        font-weight: bold;
+        border: none;
+    }
+
+        .btn-add:hover {
+            background-color: #f08c00;
+            color: white;
+        }
+</style>
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <a asp-controller="Home" asp-action="Pedidos" class="text-decoration-none text-secondary d-flex align-items-center" style="width: fit-content;">
+            <i class="bi bi-arrow-left-circle-fill me-2 fs-4 text-warning"></i>
+            <span class="fw-semibold">Volver a Pedidos</span>
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+
+            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+
+                <div class="card-header card-header-gradient p-4 text-center">
+                    <h3 class="mb-0 fw-bold"><i class="bi bi-cart-plus-fill me-2"></i>Tomar Comanda Múltiple</h3>
+                    <p class="mb-0 opacity-90 small">Agregue varios ítems para una misma mesa</p>
+                </div>
+
+                <div class="card-body p-4 bg-white">
+
+                    <div id="formAlertSuccess" class="alert alert-success border-0 align-items-center shadow-sm" role="alert" style="display: none;">
+                        <i class="bi bi-check-circle-fill me-2 fs-4"></i>
+                        <div><strong>¡Éxito!</strong> <span id="msgSuccess"></span></div>
+                    </div>
+                    <div id="formAlertError" class="alert alert-danger border-0 align-items-center shadow-sm" role="alert" style="display: none;">
+                        <i class="bi bi-exclamation-triangle-fill me-2 fs-4"></i>
+                        <div><strong>Error:</strong> <span id="msgError"></span></div>
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold text-secondary small text-uppercase">Mesa / Cliente</label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text border-end-0 rounded-start-3"><i class="bi bi-people-fill"></i></span>
+                                <select class="form-select border-start-0 rounded-end-3 ps-0" id="selectReserva" required>
+                                    <option value="">Cargando mesas activas...</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="my-4 opacity-25">
+
+                    <div class="row g-3 align-items-end mb-4 p-3 bg-light rounded-3 border">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Plato o Bebida</label>
+                            <select class="form-select" id="selectPlato">
+                                <option value="" data-precio="0">-- Seleccionar --</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small text-muted">Cantidad</label>
+                            <input type="number" class="form-control" id="cantidad" value="1" min="1">
+                        </div>
+                        <div class="col-md-3 d-grid">
+                            <button type="button" id="btnAgregarItem" class="btn btn-add shadow-sm">
+                                <i class="bi bi-plus-lg me-1"></i> Agregar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-4">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Producto</th>
+                                    <th class="text-center">Cant.</th>
+                                    <th class="text-end">Precio Unit.</th>
+                                    <th class="text-end">Subtotal</th>
+                                    <th class="text-end">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaItemsBody">
+                                <tr id="rowVacia">
+                                    <td colspan="5" class="text-center text-muted py-3">
+                                        <small>No hay ítems agregados aún.</small>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="table-group-divider">
+                                <tr>
+                                    <td colspan="3" class="text-end fw-bold fs-5">Total General:</td>
+                                    <td class="text-end fw-bold fs-5 text-success" id="totalGeneral">$0</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="button" id="btnConfirmarTodo" class="btn btn-warning text-white btn-lg rounded-3 py-3 fw-bold shadow transition-hover" disabled>
+                            <span id="btnText"><i class="bi bi-check2-all me-2"></i>Confirmar Pedido Completo</span>
+                            <span id="btnSpinner" class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="display: none;"></span>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const API_URL = "https://localhost:44367";
+        const RESERVAS_URL = `${API_URL}/api/Reservas`;
+        const PLATOS_URL = `${API_URL}/api/Platos`;
+        const PEDIDOS_URL = `${API_URL}/api/Pedidos`;
+
+        // Elementos
+        const selectReserva = document.getElementById("selectReserva");
+        const selectPlato = document.getElementById("selectPlato");
+        const inputCantidad = document.getElementById("cantidad");
+        const btnAgregar = document.getElementById("btnAgregarItem");
+        const tablaBody = document.getElementById("tablaItemsBody");
+        const rowVacia = document.getElementById("rowVacia");
+        const totalGeneralDisplay = document.getElementById("totalGeneral");
+        const btnConfirmar = document.getElementById("btnConfirmarTodo");
+
+        const alertSuccess = document.getElementById("formAlertSuccess");
+        const alertError = document.getElementById("formAlertError");
+
+        let token = null;
+
+        // Array para guardar los ítems temporalmente
+        let carritoCompras = [];
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            token = localStorage.getItem('jwtToken');
+            if (!token) { window.location.href = "/Home/Login"; return; }
+
+            await Promise.all([cargarReservas(), cargarPlatos()]);
+        });
+
+        // --- CARGAS INICIALES ---
+        async function cargarReservas() {
+            const res = await fetch(RESERVAS_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+            if(res.ok) {
+                const json = await res.json();
+                if(json.success) {
+                    json.data.sort((a, b) => b.idReserva - a.idReserva).forEach(r => {
+                        const nombre = r.cliente ? r.cliente.nombre : "Cliente";
+                        const fecha = r.fecha.split('T')[0];
+                        const opt = document.createElement('option');
+                        opt.value = r.idReserva;
+                        opt.textContent = `Mesa ${r.idMesa} - ${nombre} (${fecha})`;
+                        selectReserva.appendChild(opt);
+                    });
+                }
+            }
+        }
+
+        async function cargarPlatos() {
+            const res = await fetch(PLATOS_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+            if(res.ok) {
+                const json = await res.json();
+                if(json.success) {
+                    json.data.forEach(p => {
+                        const opt = document.createElement('option');
+                        opt.value = p.idPlato;
+                        opt.dataset.precio = p.precio;
+                        opt.dataset.nombre = p.nombre;
+                        opt.textContent = `${p.nombre} - $${p.precio}`;
+                        selectPlato.appendChild(opt);
+                    });
+                }
+            }
+        }
+
+        // --- LÓGICA DEL CARRITO ---
+        btnAgregar.addEventListener("click", () => {
+            // Validaciones básicas
+            if(selectPlato.value === "") { alert("Seleccione un plato"); return; }
+            if(inputCantidad.value < 1) { alert("Cantidad mínima 1"); return; }
+
+            const optPlato = selectPlato.options[selectPlato.selectedIndex];
+            const idPlato = parseInt(selectPlato.value);
+            const nombrePlato = optPlato.dataset.nombre;
+            const precio = parseInt(optPlato.dataset.precio);
+            const cantidad = parseInt(inputCantidad.value);
+
+            // Verificar si ya existe en el carrito para sumar cantidad
+            const existente = carritoCompras.find(x => x.idPlato === idPlato);
+            if(existente) {
+                existente.cantidad += cantidad;
+            } else {
+                carritoCompras.push({ idPlato, nombrePlato, precio, cantidad });
+            }
+
+            renderizarCarrito();
+
+            // Resetear inputs pequeños
+            selectPlato.value = "";
+            inputCantidad.value = 1;
+        });
+
+        function renderizarCarrito() {
+            // Limpiar tabla
+            tablaBody.innerHTML = "";
+
+            if(carritoCompras.length === 0) {
+                tablaBody.appendChild(rowVacia);
+                btnConfirmar.disabled = true;
+                totalGeneralDisplay.textContent = "$0";
+                return;
+            }
+
+            rowVacia.remove();
+            btnConfirmar.disabled = false;
+            let granTotal = 0;
+
+            carritoCompras.forEach((item, index) => {
+                const subtotal = item.cantidad * item.precio;
+                granTotal += subtotal;
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${item.nombrePlato}</td>
+                    <td class="text-center"><span class="badge bg-light text-dark border">${item.cantidad}</span></td>
+                    <td class="text-end">$${item.precio}</td>
+                    <td class="text-end fw-bold">$${subtotal}</td>
+                    <td class="text-end">
+                        <button class="btn btn-outline-danger btn-sm border-0" onclick="eliminarDelCarrito(${index})">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </td>
+                `;
+                tablaBody.appendChild(tr);
+            });
+
+            const formato = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(granTotal);
+            totalGeneralDisplay.textContent = formato;
+        }
+
+        window.eliminarDelCarrito = (index) => {
+            carritoCompras.splice(index, 1);
+            renderizarCarrito();
+        };
+
+        // --- CONFIRMAR Y ENVIAR A LA API ---
+        btnConfirmar.addEventListener("click", async () => {
+            if(selectReserva.value === "") {
+                alert("¡Debes seleccionar la MESA antes de confirmar!");
+                selectReserva.focus();
+                return;
+            }
+            if(carritoCompras.length === 0) return;
+
+            setLoading(true);
+            hideAlerts();
+
+            const idReserva = parseInt(selectReserva.value);
+            let errores = 0;
+
+            // Como tu API no recibe arrays, enviamos uno por uno (Loop asíncrono)
+            // NOTA: Lo ideal sería crear un endpoint 'POST /api/Pedidos/Batch' en el futuro.
+            for (const item of carritoCompras) {
+                const pedidoData = {
+                    idReserva: idReserva,
+                    idPlato: item.idPlato,
+                    cantidad: item.cantidad
+                };
+
+                try {
+                    const res = await fetch(PEDIDOS_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(pedidoData)
+                    });
+                    if(!res.ok) errores++;
+                } catch (e) {
+                    errores++;
+                }
+            }
+
+            setLoading(false);
+
+            if(errores === 0) {
+                showSuccess("¡Todos los pedidos fueron enviados correctamente!");
+                carritoCompras = []; // Vaciar
+                renderizarCarrito();
+                setTimeout(() => window.location.href = "/Home/Pedidos", 2000);
+            } else {
+                showError(`Hubo problemas al enviar ${errores} ítems. Verifique la conexión.`);
+            }
+        });
+
+        function setLoading(loading) {
+            const btnText = document.getElementById("btnText");
+            const btnSpinner = document.getElementById("btnSpinner");
+            btnConfirmar.disabled = loading;
+            if(loading) {
+                btnText.style.display = 'none';
+                btnSpinner.style.display = 'inline-block';
+            } else {
+                btnText.style.display = 'inline';
+                btnSpinner.style.display = 'none';
+            }
+        }
+
+        function hideAlerts() { alertSuccess.style.display = 'none'; alertError.style.display = 'none'; }
+        function showSuccess(msg) { hideAlerts(); document.getElementById("msgSuccess").textContent = msg; alertSuccess.style.display = 'flex'; }
+        function showError(msg) { hideAlerts(); document.getElementById("msgError").textContent = msg; alertError.style.display = 'flex'; }
+
+    </script>
+}
